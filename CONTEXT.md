@@ -37,10 +37,10 @@
 |-------|-------------|---------------------|
 | **Cliente** | Persona que necesita contratar un servicio | Buscar, consultar, solicitar, pagar, comunicarse y calificar |
 | **Trabajador** | Independiente que ofrece sus habilidades | Publicar servicios, definir precios, gestionar disponibilidad, aceptar/rechazar, comunicarse y atender |
-| **Administrador** | Gestor de la plataforma | Gestionar usuarios, categorías, verificaciones, reportes e incidencias |
-| **Pasarela de pago** | Mercado Pago | Procesar transacciones y entregar resultado del pago |
-| **Servicio de mapas** | Google Maps | Mapas, ubicación y funcionalidades geográficas |
-| **Servicio de notificaciones** | Expo Notifications | Avisos asociados a solicitudes, mensajes y estados |
+| **Administrador** | Gestor de la plataforma | Revisar documentos y consultar usuarios, categorías, servicios y solicitudes mediante Supabase Dashboard y endpoints protegidos |
+| **Pasarela de pago** | Mercado Pago | Procesar pagos de prueba y entregar su resultado |
+| **Servicio de mapas** | OpenStreetMap | Mapas, ubicación y funcionalidades geográficas |
+| **Servicio de notificaciones** | Avisos internos | Avisos asociados a solicitudes, mensajes y estados |
 
 ---
 
@@ -53,12 +53,12 @@
 | **HTTP Client** | Axios | Consumo de endpoints |
 | **Backend / API** | Python (FastAPI) | API REST asíncrona |
 | **Servidor ASGI** | Uvicorn | Servidor de alto rendimiento |
-| **HTTP Async Client** | httpx | Consumo de APIs externas (Expo, Mercado Pago) |
+| **HTTP Async Client** | httpx | Consumo de APIs externas (Supabase y Mercado Pago) |
 | **DB/Auth/Storage** | Supabase | PostgreSQL + Auth + Storage |
 | **Validación** | Pydantic v2 | Esquemas DTO |
 | **Pasarela de Pago** | Mercado Pago | Modo Sandbox/Pruebas (proyecto de título) |
-| **Mapas** | react-native-maps + Google Maps | Mapa estático con pines, sin GPS en vivo |
-| **Notificaciones** | Expo Notifications | Alertas push automáticas |
+| **Mapas** | Leaflet + OpenStreetMap | Mapa estático con pines, sin GPS en vivo |
+| **Notificaciones** | Avisos internos | Avisos internos consultados periódicamente; push y correo quedan para después |
 | **Entorno Backend** | Docker Compose | Desarrollo reproducible para todo el equipo |
 | **Idioma** | Español | Solo español inicialmente |
 
@@ -78,14 +78,16 @@
 │  Routers → Schemas (Pydantic) → Services            │
 │  Core (Config + Supabase Client)                    │
 │  Depends() para auth JWT                            │
-└──────┬───────────────┬───────────────┬──────────────┘
-       │               │               │
-┌──────▼──────┐ ┌──────▼──────┐ ┌──────▼──────┐
-│  Supabase   │ │ Mercado Pago│ │ Google Maps │
-│ (PostgreSQL │ │  (Sandbox)  │ │ (Geocoding) │
+└──────┬───────────────┬──────────────────────────────┘
+       │               │
+┌──────▼──────┐ ┌──────▼──────┐ ┌─────────────┐
+│  Supabase   │ │ Mercado Pago│ │OpenStreetMap│
+│ (PostgreSQL │ │  (Sandbox)  │ │ (En móvil)  │
 │  Auth/Store)│ │             │ │             │
 └─────────────┘ └─────────────┘ └─────────────┘
 ```
+
+El mapa se carga desde la app móvil con Leaflet y OpenStreetMap, sin pasar por FastAPI.
 
 **Flujo de datos:**
 1. Cliente interactúa con la app móvil
@@ -97,7 +99,7 @@
 
 ---
 
-## 6. Estructura del Proyecto
+## 6. Estructura de referencia inicial
 
 ```
 Proyecto ServiMatch contexto/
@@ -137,7 +139,7 @@ Proyecto ServiMatch contexto/
 
 ---
 
-## 7. Modelo de Datos
+## 7. Modelo conceptual de referencia inicial
 
 ### Entidades principales
 
@@ -154,9 +156,9 @@ Proyecto ServiMatch contexto/
 | 9 | **ConfirmacionServicio** | Código de confirmación (expira en 24h) |
 | 10 | **Calificacion** | Puntuación (1-5) y reseña del servicio |
 | 11 | **Mensaje** | Chat entre cliente y trabajador |
-| 12 | **Notificacion** | Notificaciones push enviadas |
-| 13 | **SoporteTicket** | Tickets para cambio de dirección y otros |
-| 14 | **Disputa** | Reportes de mal servicio con evidencia |
+| 12 | **Notificacion** | Avisos internos de la cuenta |
+| 13 | **SoporteTicket** | Propuesta futura de tickets de soporte |
+| 14 | **Disputa** | Propuesta futura de disputas con evidencia |
 
 ### Estados de la Solicitud
 
@@ -186,7 +188,7 @@ Ingreso del trabajador    = Tarifa base (impuestos los declara el trabajador)
 - **RN-002:** Cliente puede solicitar cambio a Trabajador (con verificación)
 - **RN-003:** Trabajador debe verificar identidad (RUT, foto carnet) antes de publicar
 - **RN-004:** Máximo **5 servicios activos** por trabajador
-- **RN-029:** Dirección base registrada con geocoding. Cambio vía ticket de soporte
+- **RN-029:** Dirección y coordenadas registradas; sin geocoding automático ni tickets implementados
 
 ### Servicios
 - **RN-005:** Cada servicio pertenece a una categoría
@@ -208,21 +210,21 @@ Ingreso del trabajador    = Tarifa base (impuestos los declara el trabajador)
 ### Pagos
 - **RN-011:** Pago asociado a solicitud
 - **RN-012:** Comisión 15% sobre tarifa base
-- **RN-016:** Pago anticipado, liberación post-servicio
+- **RN-016:** Pago de prueba antes del servicio; registro académico del ingreso, sin transferencias reales
 - **RN-017:** El cliente genera el código y lo comparte al terminar el servicio;
-  el trabajador lo ingresa y pulsa Finalizar servicio. El código expira en 24h.
+  el trabajador lo ingresa y pulsa Finalizar servicio. Tiene seis dígitos y expira en 24h.
 
 ### Cancelación
-- **RN-022:** Cancelación cliente: gratuita (10 min) / tardía (10% penalización)
-- **RN-023:** Cancelación trabajador: reembolso 100% + bloqueo 2h
+- **RN-022:** Cancelación básica permitida antes del pago; penalizaciones monetarias no implementadas
+- **RN-023:** Reembolsos automáticos y bloqueos temporales por cancelación no implementados
 
 ### Calificación y Confianza
 - **RN-013:** Una calificación por solicitud COMPLETADA, creada por su cliente activo.
   Puntuación entera de 1–5 y comentario público opcional de hasta 1000 caracteres.
   Las reseñas se conservan; el promedio y la cantidad del trabajador son públicos
   sin exponer identidad del cliente ni datos privados de la solicitud.
-- **RN-028:** Moderación: filtro automático + sistema de reporte
-- **RN-034:** Disputa: reporte con evidencia → admin resuelve
+- **RN-028:** Filtro automático y sistema de reporte previstos para fases posteriores
+- **RN-034:** Disputas y reportes con evidencia previstos para fases posteriores
 
 ### Infraestructura
 - **RN-014:** Ubicación registrada, no GPS en tiempo real
@@ -232,7 +234,7 @@ Ingreso del trabajador    = Tarifa base (impuestos los declara el trabajador)
 - **RN-027:** Soporte técnico manual por admin
 - **RN-029:** Geolocalización con dirección base fija
 - **RN-030:** Solo español
-- **RN-031:** Notificaciones por email además de push
+- **RN-031:** Avisos internos implementados; push y correo previstos para fases posteriores
 - **RN-032:** Búsqueda avanzada con filtros múltiples
 - **RN-033:** Certificaciones validadas manualmente por admin
 
@@ -260,7 +262,7 @@ Ingreso del trabajador    = Tarifa base (impuestos los declara el trabajador)
 5. Realizar servicio
 6. Pedir al cliente que genere y entregue su código cuando esté conforme
 7. Ingresar el código del cliente → Presionar "Finalizar servicio" → COMPLETADA
-8. Recibir pago (tarifa base)
+8. Consultar el ingreso académico del servicio completado, sin transferencia real
 
 ### Flujo del Trabajador (Taller)
 1. Registro → Verificación de identidad → Aprobación
@@ -270,13 +272,12 @@ Ingreso del trabajador    = Tarifa base (impuestos los declara el trabajador)
 5. Realizar trabajo (puede ser días)
 6. Presionar "Trabajo listo" → Notificar al cliente
 7. Cliente recoge → Cliente genera y entrega código → Trabajador ingresa código y pulsa "Finalizar servicio"
-8. Solicitud COMPLETADA → Pago liberado
+8. Solicitud COMPLETADA → Registro académico del ingreso, sin transferencia real
 
 El cliente genera el código únicamente en EN_CURSO (domicilio) o LISTO (taller).
 El trabajador no puede generar el código y el cliente no ejecuta la finalización.
 Vence 24 horas después de generarse; generar otro sustituye al anterior sin reiniciar
-el límite de cinco intentos incorrectos. La liberación simulada del ingreso permanece
-pendiente de implementación; completar la solicitud no realiza una transferencia.
+el límite de cinco intentos incorrectos. Las estadísticas registran importes académicos; completar la solicitud no realiza una transferencia.
 
 El chat se vincula a una solicitud activa y solo es accesible por su cliente y
 trabajador. Al completar, cancelar o rechazar la solicitud, se elimina la
@@ -354,11 +355,11 @@ import { Service } from '../types/Service';
 cd mobile && npm install
 
 # Ejecución
-npx react-native run-android
-npx react-native run-ios
+npx expo start --android
+npx expo start --ios
 
 # Limpiar caché
-npx react-native start --reset-cache
+npx expo start --clear
 ```
 
 ### Backend (FastAPI)
@@ -381,7 +382,11 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 
 ---
 
-## 12. Estado Actual del Proyecto
+## 12. Estado de la planificación inicial
+
+La tabla siguiente es un antecedente de planificación, no el estado final.
+La app, API, integración de pagos de prueba y pruebas ya fueron desarrolladas;
+las Reviews, Releases e informes de pruebas documentan sus resultados.
 
 | Fase | Estado |
 |------|--------|
@@ -425,9 +430,9 @@ Al trabajar en este proyecto, ten en cuenta:
 2. **Mercado chileno:** Precios en CLP, RUT, comunas de Santiago.
 3. **Dos flujos distintos:** Domicilio (EN_CAMINO) vs Taller (LISTO). Siempre preguntar `a_domicilio`.
 4. **Código de confirmación:** Lo genera el cliente y lo valida el trabajador al finalizar. 24h de expiración.
-5. **Comisión 15%:** El trabajador recibe la tarifa base. Los impuestos son responsabilidad del trabajador.
+5. **Comisión 15%:** Se calcula la tarifa base y la comisión en modo de prueba, sin transferencias ni retenciones tributarias reales.
 6. **Sin GPS en tiempo real:** La ubicación es estática, registrada por el usuario.
-7. **Moderación:** Reseñas tienen filtro automático + sistema de reporte.
-8. **Admin manual:** Verificaciones, certificaciones, disputas y soporte son gestionados manualmente por el administrador.
+7. **Moderación:** El filtro automático de reseñas y los reportes quedan para fases posteriores.
+8. **Admin manual:** Identidad y certificaciones se revisan mediante Supabase Dashboard y endpoints protegidos; disputas y soporte propio quedan para después.
 9. **Alcance del MVP:** Consultar `MVP.md` antes de implementar una funcionalidad. Lo que figure fuera de alcance se posterga salvo decisión explícita del equipo.
 10. **Base móvil:** El MVP utilizará Expo con React Native y TypeScript, manteniendo React Navigation.

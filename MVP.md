@@ -9,7 +9,7 @@
 
 Construir una aplicación móvil que permita completar el ciclo principal de
 ServiMatch: un cliente encuentra un servicio, envía una solicitud, el trabajador
-la acepta y ejecuta, el cliente paga en modo de pruebas, confirma la finalización
+la acepta, el cliente paga en Mercado Pago Sandbox antes de la atención y confirma la finalización
 y posteriormente califica al trabajador.
 
 El MVP debe demostrar la viabilidad técnica y funcional del proyecto de título.
@@ -123,7 +123,7 @@ Los estados `RECHAZADA` y `CANCELADA` serán estados terminales alternativos.
 - Registro de tarifa base, comisión, total y estado del pago.
 - Actualización segura del resultado mediante webhook o validación desde el
   backend; el resultado informado por el teléfono no será suficiente.
-- Generación por el cliente de un código de confirmación con expiración de 24 horas.
+- Generación por el cliente de un código de confirmación de seis dígitos con expiración de 24 horas.
 - Finalización por el trabajador al ingresar y validar correctamente el código del cliente.
 - Simulación académica de la liberación del ingreso al trabajador.
 
@@ -136,7 +136,12 @@ Los estados `RECHAZADA` y `CANCELADA` serán estados terminales alternativos.
 
 ---
 
-## 4. Fuera del alcance del MVP
+## 4. Fuera del alcance mínimo inicial del MVP
+
+El mapa con Leaflet/OpenStreetMap, el chat con actualización periódica, las
+certificaciones manuales, los avisos internos y el cambio entre modos autorizados
+se implementaron como ampliaciones. La lista siguiente conserva los límites del
+MVP mínimo; no significa que esas ampliaciones estén pendientes.
 
 - Pagos reales o credenciales de producción.
 - Transferencias o retiros reales para trabajadores.
@@ -166,11 +171,11 @@ Estas funciones podrán agregarse después de validar el flujo principal.
 | Base | Expo + React Native + TypeScript |
 | Navegación | React Navigation: Native Stack y Bottom Tabs |
 | HTTP | Axios |
-| Estado remoto y caché | TanStack Query |
+| Estado remoto y caché | Estado local de React y consultas mediante Axios |
 | Estado de sesión | React Context |
 | Formularios | React Hook Form |
 | Validación local | Zod |
-| Pruebas | Jest + React Native Testing Library |
+| Pruebas | Pruebas automatizadas con node:test |
 
 ### Backend
 
